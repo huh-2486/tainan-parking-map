@@ -119,6 +119,9 @@
     .sheet-handle-bar {
       display: none;
     }
+    .sheet-scroll-body {
+      display: contents;
+    }
 
     /* Minimal Header */
     .header {
@@ -708,12 +711,30 @@
         padding: 3px 10px;
         border-radius: 999px;
       }
-      .header {
-        padding: 6px 18px 12px;
+      .sheet-scroll-body {
+        display: block;
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px));
       }
-      .header h1 { font-size: 16px; }
-      .kpi-strip { margin-top: 8px; padding-top: 8px; gap: 12px; }
+      .header {
+        padding: 4px 16px 10px;
+      }
+      .header .brand-row, .header .subtitle { display: none; }
+      .kpi-strip { margin-top: 0; padding-top: 4px; border-top: none; gap: 14px; }
       .controls { padding: 10px 14px; gap: 8px; }
+      .tabs {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+      }
+      .panel {
+        overflow-y: visible;
+        flex: none;
+        padding: 12px 14px 40px;
+      }
       .legend {
         bottom: auto;
         top: 12px;
@@ -739,6 +760,7 @@
       </div>
     </div>
 
+    <div class="sheet-scroll-body">
     <header class="header">
       <div class="brand-row">
         <h1>臺南停車地圖</h1>
@@ -844,6 +866,7 @@
         點擊任一行政區可直接在右側地圖定位篩選。其餘 4 區（下營、六甲、北門、龍崎）無登錄停車場。
       </p>
       <div id="districtStatsList"></div>
+    </div>
     </div>
   </aside>
 

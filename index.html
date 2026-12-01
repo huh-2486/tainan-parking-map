@@ -182,6 +182,9 @@
       flex-direction: column;
       gap: 10px;
     }
+    .search-wrap {
+      position: relative;
+    }
     .search-box {
       display: flex;
       align-items: center;
@@ -196,6 +199,36 @@
       box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.06);
     }
     .search-box svg { color: var(--muted); flex-shrink: 0; }
+    .suggest-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow-lg);
+      z-index: 1200;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .suggest-dropdown.show { display: block; }
+    .suggest-item {
+      padding: 9px 12px;
+      font-size: 12.5px;
+      color: var(--ink);
+      cursor: pointer;
+      border-bottom: 1px solid #f3f4f6;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background 0.12s;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover { background: var(--surface-subtle); }
+    .suggest-main { font-weight: 600; color: var(--ink); }
+    .suggest-sub { font-size: 11px; color: var(--muted); }
     .search-input {
       flex: 1;
       border: none;
@@ -775,10 +808,13 @@
     </header>
 
     <section class="controls">
-      <div class="search-box">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="locationInput" class="search-input" type="text" placeholder="輸入臺南地址或地標..." />
-        <button id="searchLocBtn" class="btn btn-ink" style="padding:6px 12px;font-size:12px;">搜尋</button>
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="locationInput" class="search-input" type="text" autocomplete="off" placeholder="輸入地址、門牌或地標..." />
+          <button id="searchLocBtn" class="btn btn-ink" style="padding:6px 12px;font-size:12px;">搜尋</button>
+        </div>
+        <div class="suggest-dropdown" id="suggestDropdown"></div>
       </div>
 
       <div class="action-row">
@@ -1265,19 +1301,155 @@
       map.setView([lat, lng], zoom, { animate: true });
     }
 
+    const locInput = document.getElementById("locationInput");
+    const suggestBox = document.getElementById("suggestDropdown");
+    let suggestTimer = null;
+    let suggestAbort = null;
+
+    function hideSuggestions() {
+      suggestBox.classList.remove("show");
+      suggestBox.innerHTML = "";
+    }
+
+    function renderSuggestions(items) {
+      if (!items || items.length === 0) {
+        hideSuggestions();
+        return;
+      }
+      suggestBox.innerHTML = "";
+      items.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "suggest-item";
+        div.innerHTML = `
+          <span class="suggest-main">${escapeHtml(item.title)}</span>
+          ${item.sub ? `<span class="suggest-sub">${escapeHtml(item.sub)}</span>` : ""}
+        `;
+        div.addEventListener("mousedown", e => {
+          e.preventDefault();
+          selectSuggestion(item);
+        });
+        suggestBox.appendChild(div);
+      });
+      suggestBox.classList.add("show");
+    }
+
+    async function selectSuggestion(item) {
+      hideSuggestions();
+      locInput.value = item.title;
+      if (item.lat != null && item.lng != null) {
+        setUserLocation(item.lat, item.lng, item.title);
+        if (window.innerWidth <= 768) setSheetPeek(true);
+        return;
+      }
+      // Resolve Esri magicKey to exact coordinates (supports Taiwan house numbers!)
+      try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(item.fullText)}&magicKey=${encodeURIComponent(item.magicKey)}&countryCode=TWN&maxLocations=1`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.candidates && data.candidates.length > 0) {
+          const c = data.candidates[0];
+          setUserLocation(c.location.y, c.location.x, item.title);
+          if (window.innerWidth <= 768) setSheetPeek(true);
+          return;
+        }
+      } catch (_) {}
+      searchAddress();
+    }
+
+    async function fetchSuggestions(rawQuery) {
+      const q = rawQuery.trim();
+      if (q.length < 2) {
+        hideSuggestions();
+        return;
+      }
+      if (suggestAbort) suggestAbort.abort();
+      suggestAbort = new AbortController();
+
+      const results = [];
+      // 1. Esri ArcGIS Suggest (fast, supports Taiwan house numbers & POIs)
+      try {
+        const queryText = (q.includes("台南") || q.includes("臺南")) ? q : `臺南市 ${q}`;
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?f=json&text=${encodeURIComponent(queryText)}&countryCode=TWN&searchExtent=120.0,22.88,120.66,23.42&location=120.212,22.999&maxSuggestions=5`;
+        const res = await fetch(url, { signal: suggestAbort.signal });
+        const data = await res.json();
+        if (data.suggestions && data.suggestions.length > 0) {
+          data.suggestions.forEach(s => {
+            const parts = s.text.split(",").map(t => t.trim());
+            results.push({
+              title: parts[0] || s.text,
+              sub: parts.slice(1).join(" · ") || "臺南市",
+              fullText: s.text,
+              magicKey: s.magicKey,
+            });
+          });
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+      }
+
+      // 2. Fallback to Nominatim if Esri returned nothing
+      if (results.length === 0) {
+        try {
+          const queryText = (q.includes("台南") || q.includes("臺南")) ? q : `臺南市 ${q}`;
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=tw&viewbox=120.0,23.42,120.66,22.88&bounded=1&q=${encodeURIComponent(queryText)}`;
+          const res = await fetch(url, { headers: { "Accept-Language": "zh-TW" }, signal: suggestAbort.signal });
+          const data = await res.json();
+          (data || []).forEach(d => {
+            const parts = String(d.display_name || "").split(",").map(t => t.trim());
+            results.push({
+              title: parts[0] || q,
+              sub: parts.slice(1, 4).join(" · "),
+              lat: parseFloat(d.lat),
+              lng: parseFloat(d.lon),
+            });
+          });
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+
+      renderSuggestions(results.slice(0, 6));
+    }
+
     async function searchAddress() {
-      const q = document.getElementById("locationInput").value.trim();
+      const q = locInput.value.trim();
       if (!q) return;
+      hideSuggestions();
       const btn = document.getElementById("searchLocBtn");
       btn.textContent = "搜尋中";
       btn.disabled = true;
       try {
-        const query = q.includes("台南") || q.includes("臺南") ? q : `臺南市 ${q}`;
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&viewbox=120.0,23.42,120.66,22.88&q=${encodeURIComponent(query)}`;
+        const query = (q.includes("台南") || q.includes("臺南")) ? q : `臺南市 ${q}`;
+        // Priority 1: Esri ArcGIS Geocoder (much better Taiwan house number precision)
+        try {
+          const esriUrl = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(query)}&countryCode=TWN&searchExtent=120.0,22.88,120.66,23.42&maxLocations=5`;
+          const res = await fetch(esriUrl);
+          const data = await res.json();
+          if (data.candidates && data.candidates.length > 0) {
+            if (data.candidates.length === 1 || data.candidates[0].score >= 90) {
+              const c = data.candidates[0];
+              setUserLocation(c.location.y, c.location.x, q);
+              if (window.innerWidth <= 768) setSheetPeek(true);
+              return;
+            }
+            // Show multiple candidates for user to pick
+            renderSuggestions(data.candidates.map(c => ({
+              title: c.address,
+              sub: `精準度 ${Math.round(c.score)}%`,
+              lat: c.location.y,
+              lng: c.location.x,
+            })));
+            return;
+          }
+        } catch (_) {}
+
+        // Priority 2: OpenStreetMap Nominatim fallback
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=tw&viewbox=120.0,23.42,120.66,22.88&q=${encodeURIComponent(query)}`;
         const res = await fetch(url, { headers: { "Accept-Language": "zh-TW" } });
         const data = await res.json();
         if (data && data.length > 0) {
           setUserLocation(parseFloat(data[0].lat), parseFloat(data[0].lon), q);
+          if (window.innerWidth <= 768) setSheetPeek(true);
         } else {
           alert(`找不到「${q}」的位置，請輸入更完整的路名或使用「點擊地圖選點」。`);
         }
@@ -1290,8 +1462,16 @@
     }
 
     document.getElementById("searchLocBtn").addEventListener("click", searchAddress);
-    document.getElementById("locationInput").addEventListener("keydown", e => {
+    locInput.addEventListener("keydown", e => {
       if (e.key === "Enter") searchAddress();
+      if (e.key === "Escape") hideSuggestions();
+    });
+    locInput.addEventListener("input", e => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => fetchSuggestions(e.target.value), 320);
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".search-wrap")) hideSuggestions();
     });
 
     document.getElementById("gpsBtn").addEventListener("click", () => {
@@ -1444,7 +1624,7 @@
 
         const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
         bar.className = "live-bar";
-        textEl.textContent = `即時車位已更新 ${nowStr}（${matched} 場）`;
+        textEl.textContent = `即時車位已更新 ${nowStr}`;
         render(false);
       } catch (err) {
         bar.className = "live-bar error";

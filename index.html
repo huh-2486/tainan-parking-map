@@ -86,11 +86,18 @@
       top: 0;
       box-shadow: 4px 0 20px rgba(17, 24, 39, 0.06);
       will-change: transform;
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: layout style;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.38s ease;
     }
     .sidebar.desktop-collapsed {
-      transform: translateX(-384px);
+      transform: translate3d(-384px, 0, 0);
       box-shadow: none;
+    }
+    .sidebar.dragging {
+      transition: none !important;
     }
     .desktop-toggle {
       position: absolute;
@@ -428,7 +435,14 @@
       padding: 12px 16px;
       display: none;
     }
-    .panel.active { display: block; }
+    .panel.active {
+      display: block;
+      animation: panelFadeIn 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    @keyframes panelFadeIn {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
     .result-meta {
       font-size: 11.5px;
       color: var(--muted);
@@ -546,11 +560,11 @@
     #map { width: 100%; height: 100%; background: #eef0f2; }
     .map-crosshair { cursor: crosshair !important; }
 
-    /* Minimal Glass Legend */
+    /* Minimal Glass Legend (GPU-accelerated transform) */
     .legend {
       position: absolute;
       bottom: 24px;
-      left: 404px;
+      left: 20px;
       z-index: 800;
       background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(12px);
@@ -561,10 +575,12 @@
       border: 1px solid rgba(229, 231, 235, 0.9);
       font-size: 12px;
       min-width: 176px;
-      transition: left 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      transform: translate3d(384px, 0, 0);
+      transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
     }
     body.sidebar-closed .legend {
-      left: 20px;
+      transform: translate3d(0, 0, 0);
     }
     .legend-title {
       font-size: 11.5px;
@@ -702,11 +718,10 @@
         border-top: 1px solid var(--border);
         border-radius: 18px 18px 0 0;
         box-shadow: 0 -8px 30px rgba(17, 24, 39, 0.14);
-        margin-left: 0 !important;
-        transform: translateY(0);
+        transform: translate3d(0, 0, 0);
       }
       .sidebar.sheet-peek {
-        transform: translateY(calc(82dvh - 118px));
+        transform: translate3d(0, calc(82dvh - 118px), 0);
       }
       .sheet-handle-bar {
         display: flex;
@@ -772,6 +787,7 @@
         bottom: auto;
         top: 12px;
         left: 12px;
+        transform: none !important;
         padding: 8px 10px;
         min-width: auto;
         font-size: 11px;
@@ -1653,30 +1669,89 @@
       desktopToggle.textContent = collapsed ? "›" : "‹";
     });
 
-    // Mobile Bottom Sheet toggle + touch swipe
+    // Mobile Bottom Sheet: real-time 60/120fps finger-tracking drag + iOS spring snap
     const sheetHandle = document.getElementById("sheetHandle");
     const sheetHintBtn = document.getElementById("sheetHintBtn");
+    let isSheetPeek = false;
+
+    function getSheetMaxOffset() {
+      return Math.max(0, sidebarEl.getBoundingClientRect().height - 118);
+    }
+
     function setSheetPeek(peek) {
+      isSheetPeek = peek;
+      sidebarEl.classList.remove("dragging");
+      sidebarEl.style.transform = "";
       sidebarEl.classList.toggle("sheet-peek", peek);
       sheetHintBtn.textContent = peek ? "展開搜尋 ▴" : "收合看地圖 ▾";
     }
+
     if (window.innerWidth <= 768) {
       setSheetPeek(true); // Start in map-first peek mode on phones!
     }
-    sheetHandle.addEventListener("click", () => {
-      setSheetPeek(!sidebarEl.classList.contains("sheet-peek"));
-    });
-    let touchStartY = null;
+
+    let dragStartY = null;
+    let dragStartTime = 0;
+    let dragBaseOffset = 0;
+    let dragCurrentY = 0;
+    let dragMoved = false;
+    let lastTouchEndTime = 0;
+    let rafId = null;
+
     sheetHandle.addEventListener("touchstart", e => {
-      touchStartY = e.touches[0].clientY;
+      if (window.innerWidth > 768) return;
+      dragStartY = e.touches[0].clientY;
+      dragStartTime = performance.now();
+      dragBaseOffset = isSheetPeek ? getSheetMaxOffset() : 0;
+      dragCurrentY = dragBaseOffset;
+      dragMoved = false;
+      sidebarEl.classList.add("dragging");
     }, { passive: true });
+
+    sheetHandle.addEventListener("touchmove", e => {
+      if (dragStartY == null) return;
+      const dy = e.touches[0].clientY - dragStartY;
+      if (Math.abs(dy) > 4) dragMoved = true;
+      const maxOffset = getSheetMaxOffset();
+      let nextY = dragBaseOffset + dy;
+      // Smooth iOS rubber-band resistance past bounds
+      if (nextY < 0) nextY = nextY * 0.22;
+      else if (nextY > maxOffset) nextY = maxOffset + (nextY - maxOffset) * 0.22;
+      dragCurrentY = nextY;
+
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          sidebarEl.style.transform = `translate3d(0, ${dragCurrentY.toFixed(1)}px, 0)`;
+          rafId = null;
+        });
+      }
+    }, { passive: true });
+
     sheetHandle.addEventListener("touchend", e => {
-      if (touchStartY == null) return;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (dy > 30) setSheetPeek(true);
-      else if (dy < -30) setSheetPeek(false);
-      touchStartY = null;
+      if (dragStartY == null) return;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      const dy = e.changedTouches[0].clientY - dragStartY;
+      const dt = Math.max(1, performance.now() - dragStartTime);
+      const velocity = dy / dt; // px per ms
+      const maxOffset = getSheetMaxOffset();
+
+      if (!dragMoved) {
+        setSheetPeek(!isSheetPeek);
+      } else if (velocity > 0.35) {
+        setSheetPeek(true);
+      } else if (velocity < -0.35) {
+        setSheetPeek(false);
+      } else {
+        setSheetPeek(dragCurrentY > maxOffset * 0.45);
+      }
+      dragStartY = null;
+      lastTouchEndTime = performance.now();
     }, { passive: true });
+
+    sheetHandle.addEventListener("click", () => {
+      if (performance.now() - lastTouchEndTime < 450) return;
+      setSheetPeek(!isSheetPeek);
+    });
 
     // Auto-collapse sheet on mobile when picking on map or selecting landmark
     pickBtn.addEventListener("click", () => {

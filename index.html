@@ -443,6 +443,164 @@
       from { opacity: 0; transform: translate3d(0, 6px, 0); }
       to { opacity: 1; transform: translate3d(0, 0, 0); }
     }
+
+    /* Subtle Author Footer Entry */
+    .sidebar-footer {
+      padding: 8px 16px;
+      border-top: 1px solid #f1f3f5;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #9ca3af;
+      flex-shrink: 0;
+    }
+    .about-trigger {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .about-trigger:hover {
+      color: var(--ink-secondary);
+      background: #f3f4f6;
+    }
+
+    /* Dedicated Full-Screen Author & AI Declaration Page */
+    .about-page {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: var(--bg);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, 16px, 0);
+      transition: opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1), transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .about-page.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0);
+    }
+    .about-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .about-container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .about-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow-sm);
+    }
+    .about-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .about-title {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+    .author-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid #f1f3f5;
+    }
+    .author-meta-item {
+      background: var(--surface-subtle);
+      border-radius: 10px;
+      padding: 10px 13px;
+    }
+    .author-meta-item span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .author-meta-item b {
+      font-size: 14px;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .about-section-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .about-pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .about-desc {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.7;
+      margin-bottom: 12px;
+    }
+    .about-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .about-list li {
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+      padding-left: 16px;
+      position: relative;
+    }
+    .about-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 9px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+    .about-list li b { color: var(--ink); }
     .result-meta {
       font-size: 11.5px;
       color: var(--muted);
@@ -920,7 +1078,91 @@
       <div id="districtStatsList"></div>
     </div>
     </div>
+
+    <footer class="sidebar-footer">
+      <span>DATA.TAINAN · Esri</span>
+      <button class="about-trigger" id="openAboutBtn">關於作者與 AI 聲明</button>
+    </footer>
   </aside>
+
+  <!-- Dedicated Author & AI Usage Declaration View -->
+  <section class="about-page" id="aboutPage" aria-hidden="true">
+    <div class="about-topbar">
+      <button class="btn btn-ghost" id="closeAboutBtn">← 返回臺南停車地圖</button>
+      <span style="font-size:12px;color:var(--muted);font-weight:500;">專題說明與 AI 使用聲明</span>
+    </div>
+
+    <div class="about-container">
+      <div class="about-card">
+        <div class="about-kicker">Project Author</div>
+        <h2 class="about-title">臺南市停車場分佈與收費互動地圖</h2>
+        <p class="about-desc" style="margin-bottom:14px;">
+          本網站為「人工智慧在地理學的應用」課程期末專題成果，整合臺南市政府開放資料與即時剩餘車位 API，協助使用者快速掌握臺南市各區停車資源分佈、免費與收費結構，並依目前位置搜尋最近車位。
+        </p>
+        <div class="author-meta-grid">
+          <div class="author-meta-item">
+            <span>學校與系級</span>
+            <b>國立高雄師範大學 地理學系 二年級</b>
+          </div>
+          <div class="author-meta-item">
+            <span>作者姓名</span>
+            <b>方柏驊</b>
+          </div>
+          <div class="author-meta-item">
+            <span>學號</span>
+            <b>411414033</b>
+          </div>
+          <div class="author-meta-item">
+            <span>課程名稱</span>
+            <b>人工智慧在地理學的應用</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="about-card">
+        <div class="about-kicker">AI Usage Disclosure</div>
+        <h3 class="about-section-title">
+          <span class="about-pill-dot" style="background:var(--ink);"></span>
+          AI 使用聲明（人機協作模式）
+        </h3>
+        <p class="about-desc" style="margin-bottom:0;">
+          本專題採用<strong>人機協作（Human-in-the-Loop）</strong>方式開發，由作者主導地理研究問題設計、圖資蒐集、介面規劃與實機測試除錯，並運用 AI 助理（Google Antigravity / Gemini）加速程式開發與前端實作。以下明確區分雙方分工：
+        </p>
+      </div>
+
+      <div class="about-card">
+        <h3 class="about-section-title">
+          <span class="about-pill-dot" style="background:var(--free);"></span>
+          我做了什麼（作者自主完成與決策）
+        </h3>
+        <ul class="about-list">
+          <li><b>研究題目與分析流程規劃</b>：擬定「空間分佈不均」與「收費結構差異」兩大地理問題，並設計對應課堂所學之 W4 資料清理、W6 空間連接（sjoin）、W10 分類與 W7 互動地圖架構。</li>
+          <li><b>真實圖資蒐集與 GIS 前處理</b>：自行至「臺南市政府資料開放平台（DATA.TAINAN）」下載公有收費、公有免費與民營停車場三份 JSON 資料集，發掘並取得即時剩餘車位 JSON API；另以 <b>ArcGIS Pro</b> 處理並匯出臺南市界線檔（<code>台南市界.shp</code>）。</li>
+          <li><b>介面與使用者體驗設計決策</b>：訂定免費／收費二元分類、滑鼠懸停即時檢視收費方式、Esri 灰階含標籤底圖、現代簡約配色，以及針對手機用戶的底部上滑抽屜與專屬網站圖標／連結預覽圖。</li>
+          <li><b>實機測試、問題診斷與公開部署</b>：於電腦與手機實測操作，主動發現 CartoDB 底圖 API 封鎖、懸停預覽過窄、側欄收合地圖抖動、手機抽屜捲動範圍過小及門牌定位精準度等問題，提出修正方向並完成 GitHub Pages 公開發佈與驗證。</li>
+        </ul>
+      </div>
+
+      <div class="about-card">
+        <h3 class="about-section-title">
+          <span class="about-pill-dot" style="background:var(--paid);"></span>
+          我請 AI 做了什麼（AI 協作輔助項目）
+        </h3>
+        <ul class="about-list">
+          <li><b>異質資料清理腳本撰寫（W4）</b>：協助撰寫 Python 程式統一公有（中文欄位）與民營（英文欄位）JSON 格式、以正規表達式修復缺漏逗號之異常經緯度、移除無座標資料，並修正收費時間與費率對調及 HTML 跳脫字元問題。</li>
+          <li><b>空間分析與課堂 Notebook 建置（W6、W7、W10）</b>：協助整合 GeoPandas 空間包含檢核、各行政區統計長條圖與 Folium 互動地圖程式碼，產出可重現之 <code>.ipynb</code> 檔案。</li>
+          <li><b>純前端互動網頁與即時 API 串接</b>：協助將 751 筆停車場與臺南市界 GeoJSON 打包為單一獨立運作之 Leaflet.js 網頁，實作 Esri 門牌地理編碼與下拉建議、GPS 定位、距離排序，以及每 60 秒自動更新即時剩餘車位（含 CORS 備援）。</li>
+          <li><b>視覺微調與流暢度優化</b>：依作者回饋調整現代簡約 CSS 排版、實作 GPU 加速 60/120fps 手機跟手拖曳抽屜動畫，並製作 Favicon 與 Open Graph 社群預覽圖。</li>
+        </ul>
+      </div>
+
+      <div class="about-card" style="padding:18px 24px;">
+        <div style="font-size:12px;color:var(--muted);line-height:1.7;">
+          <b style="color:var(--ink);">資料與服務來源：</b>臺南市政府資料開放平台（DATA.TAINAN）、Esri ArcGIS World Light Gray Canvas 與 World Geocoding Service、OpenStreetMap Nominatim。
+        </div>
+      </div>
+    </div>
+  </section>
 
   <main class="map-wrap">
     <div id="map"></div>
@@ -1762,6 +2004,24 @@
         if (window.innerWidth <= 768) setSheetPeek(true);
       });
     });
+
+    // Author & AI Declaration page navigation (supports browser Back button via hash)
+    const aboutPage = document.getElementById("aboutPage");
+    function setAboutOpen(open, pushHash = true) {
+      aboutPage.classList.toggle("open", open);
+      aboutPage.setAttribute("aria-hidden", String(!open));
+      if (open) aboutPage.scrollTop = 0;
+      if (pushHash) {
+        if (open && location.hash !== "#about") history.pushState({ about: true }, "", "#about");
+        else if (!open && location.hash === "#about") history.back();
+      }
+    }
+    document.getElementById("openAboutBtn").addEventListener("click", () => setAboutOpen(true));
+    document.getElementById("closeAboutBtn").addEventListener("click", () => setAboutOpen(false));
+    window.addEventListener("popstate", () => {
+      setAboutOpen(location.hash === "#about", false);
+    });
+    if (location.hash === "#about") setAboutOpen(true, false);
 
     render(false);
     fetchRealtimeParking();
